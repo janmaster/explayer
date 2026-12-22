@@ -12,3 +12,6 @@ CMakeLists.txt.user
 *.pro.user
 *.qbs.user
 Makefile
+
+# Сторонние библиотеки (VLC SDK и т.п.) — только локально, в репозиторий не входят
+/third_party/
