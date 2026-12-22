@@ -1,0 +1,14 @@
+build/
+tmp/
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.dylib
+
+
+CMakeLists.txt.user
+*.pro.user
+*.qbs.user
+Makefile
