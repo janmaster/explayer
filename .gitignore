@@ -13,5 +13,8 @@ CMakeLists.txt.user
 *.qbs.user
 Makefile
 
-# Сторонние библиотеки (VLC SDK и т.п.) — только локально, в репозиторий не входят
-/third_party/
+# Сторонние библиотеки (VLC SDK и т.п.) — только локально, в репозиторий не входят.
+# В git храним только структуру каталогов и README (маркеры .gitkeep).
+/third_party/**
+!/third_party/**/
+!/third_party/**/.gitkeep
