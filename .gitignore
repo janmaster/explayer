@@ -18,3 +18,4 @@ Makefile
 /third_party/**
 !/third_party/**/
 !/third_party/**/.gitkeep
+!/third_party/README.md
