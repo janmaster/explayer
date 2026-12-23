@@ -1,7 +1,13 @@
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
+#include "definitions.h"
+
 #include <QMainWindow>
+
+#include "controlwidget.h"
+
+
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -20,7 +26,20 @@ public:
 
 
 
+public slots:
+    void OnPlay();
+    void OnPause();
+    void OnStop();
+
+
+
+
+
+
+
 private:
     Ui::MainWindow *ui;
+    ControlWidget* wdgControls;
+
 };
 #endif // MAINWINDOW_H

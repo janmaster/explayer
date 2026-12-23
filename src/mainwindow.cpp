@@ -11,7 +11,13 @@ MainWindow::MainWindow(QWidget *parent)
     setWindowIcon(QIcon(":/resource/movie_track.png"));
     setWindowTitle( APPLICATION_PRODUCT );
 
+    msg("Started", this);
+    msg("INI: " + ini_path(), this);
+    msg("DB: " + db_path(), this);
 
+    wdgControls = new ControlWidget(this);
+    ui->layout_baseControls->addWidget(wdgControls);
+    wdgControls->setDuration(6234690);
 }
 
 
@@ -22,4 +28,44 @@ MainWindow::~MainWindow()
 }
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+void MainWindow::OnPlay(){
+
+}
+
+void MainWindow::OnPause(){
+
+}
+
+void MainWindow::OnStop(){
+
+}
 

@@ -4,10 +4,15 @@
 #include <QLibraryInfo>
 #include <QLocale>
 #include <QTranslator>
+#include <QDir>
+
+#include "definitions.h"
 
 int main(int argc, char *argv[])
 {
     QApplication a(argc, argv);
+    a.setOrganizationName( APPLICATION_COMPANY );
+    a.setApplicationName( APPLICATION_NAME );
 
     const QLocale locale = QLocale::system();
 
@@ -40,6 +45,22 @@ int main(int argc, char *argv[])
     if (appLoaded) {
         QCoreApplication::installTranslator(&appTranslator);
     }
+
+#if defined(Q_OS_WIN)
+    //QApplication::setStyle("windows11");
+    //QApplication::setStyle("windowsvista");
+    //QApplication::setStyle("windows");
+    QApplication::setStyle("fusion");
+#elif defined(Q_OS_MACOS)
+    QApplication::setStyle("macos");
+#elif defined(Q_OS_LINUX)
+    // Попробовать определить DE
+    if (qgetenv("XDG_CURRENT_DESKTOP").contains("KDE", Qt::CaseInsensitive))
+        QApplication::setStyle("kvantum");
+    else
+        QApplication::setStyle("fusion"); // или "gtk2", если установлен
+#endif
+
 
     MainWindow w;
     w.show();
