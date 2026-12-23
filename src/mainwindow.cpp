@@ -7,6 +7,10 @@ MainWindow::MainWindow(QWidget *parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    setObjectName("MainWindow");
+    setWindowIcon(QIcon(":/resource/movie_track.png"));
+    setWindowTitle( APPLICATION_PRODUCT );
+
 
 }
 

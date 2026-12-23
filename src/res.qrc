@@ -1,0 +1,28 @@
+<RCC>
+    <qresource prefix="/">
+        <file>resource/_direct.png</file>
+        <file>resource/_random.png</file>
+        <file>resource/_shuffle.png</file>
+        <file>resource/explayer.ico</file>
+        <file>resource/folder_full_add.png</file>
+        <file>resource/folder_full_delete.png</file>
+        <file>resource/movie_track.png</file>
+        <file>resource/movie_track_add.png</file>
+        <file>resource/movie_track_remove.png</file>
+        <file>resource/note_add.png</file>
+        <file>resource/note_edit.png</file>
+        <file>resource/note_remove.png</file>
+        <file>resource/pause.png</file>
+        <file>resource/play.png</file>
+        <file>resource/process.png</file>
+        <file>resource/remove.png</file>
+        <file>resource/repeat.png</file>
+        <file>resource/shuffle.png</file>
+        <file>resource/skip_backward.png</file>
+        <file>resource/skip_forward.png</file>
+        <file>resource/sound.png</file>
+        <file>resource/sound_off.png</file>
+        <file>resource/st.png</file>
+        <file>resource/triangle.png</file>
+    </qresource>
+</RCC>

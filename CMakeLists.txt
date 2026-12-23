@@ -113,7 +113,7 @@ file(MAKE_DIRECTORY "${EXPLAYER_TMP_DIR}")
 # ============================================================================
 #  Qt 6
 # ============================================================================
-find_package(Qt6 6.9 REQUIRED COMPONENTS Core Widgets Network Sql)
+find_package(Qt6 6.9 REQUIRED COMPONENTS Core Widgets Network Sql LinguistTools)
 
 # ============================================================================
 #  Исходники: всё из /src (cpp, h, ui, qrc)
@@ -189,6 +189,21 @@ elseif(UNIX AND NOT APPLE)
         PkgConfig::LIBVLC
     )
 endif()
+
+# ============================================================================
+#  Переводы (Qt Linguist): .ts -> .qm, .qm встраиваются в ресурсы :/i18n
+#  Обновление .ts: цель update_translations (lupdate)
+# ============================================================================
+set(EXPLAYER_TS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/translations")
+set(EXPLAYER_TS_FILES
+    "${EXPLAYER_TS_DIR}/explayer_ru.ts"
+)
+
+qt_add_translations("${APPLICATION_NAME}"
+    TS_FILES ${EXPLAYER_TS_FILES}
+    RESOURCE_PREFIX "/i18n"
+    LUPDATE_OPTIONS -no-obsolete
+)
 
 # ============================================================================
 #  Чтобы в build/<OS>/(release|debug) не появлялось ничего кроме exe
