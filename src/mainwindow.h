@@ -4,9 +4,9 @@
 #include "definitions.h"
 
 #include <QMainWindow>
-
+#include <QSettings>
 #include "controlwidget.h"
-
+#include "videowidget.h"
 
 
 QT_BEGIN_NAMESPACE
@@ -24,22 +24,30 @@ public:
     ~MainWindow() override;
 
 
+    void setDefaulSettings();
 
+    bool isMenuVisible() const;
 
 public slots:
-    void OnPlay();
-    void OnPause();
-    void OnStop();
+    void setMenuVisible(bool visible);
+    void toggleMenuVisible();
 
+    void OnUserButtonPlayPressed();
+    void OnUserButtonBackwardPressed();
+    void OnUserButtonForwardPressed();
+    void OnUserVolumeChanged(int);
 
+    void OnControlsMouseLeft();
+    void OnControlsMouseEnter();
 
-
-
-
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     Ui::MainWindow *ui;
-    ControlWidget* wdgControls;
+    QSettings* s;
+    ControlWidget       *wdgControls;
+    VideoWidget         *wdgMedia;
 
 };
 #endif // MAINWINDOW_H

@@ -17,8 +17,6 @@ enum MediaWindow_State {
     STATE_FULLSCREEN = 2  // Полноэкранный режим
 };
 
-
-
 static QString ini_path(){
     return QDir::homePath() + "/.config/" + QApplication::organizationName() + "/" + QApplication::applicationName() + "/" + QApplication::applicationName() + ".conf";
 }
@@ -27,12 +25,15 @@ static QString db_path(){
     return QDir::homePath() + "/.config/" + QApplication::organizationName() + "/" + QApplication::applicationName() + "/" + QApplication::applicationName() + ".db";
 }
 
-static void msg(const QString& message, QObject* obj){
-    if(obj)
-        qDebug()<< QTime::currentTime().toString("HH:mm:ss.ms") << obj->objectName() << "--" << QThread::currentThreadId() << "--" << message;
-    else
-        qDebug()<< QTime::currentTime().toString("HH:mm:ss.ms") << "Null" << "--" << QThread::currentThreadId() << "--" << message;
+inline QDebug __msg(const QObject* obj = nullptr){
+    return qDebug().noquote() << QTime::currentTime().toString("HH:mm:ss.ms")
+                              << (obj ? obj->objectName() : QStringLiteral("Null"))
+                              << "--" << QThread::currentThreadId() << "--";
 }
+
+// В методах QObject-класса:  msg << "текст" << value;   (this подставляется макросом)
+// Там, где this нет (static / свободные функции):  __msg() << "текст";
+#define msg __msg(this)
 
 static QString qint64ToString(int64_t value){
     if(value <= 0)

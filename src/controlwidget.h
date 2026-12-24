@@ -1,9 +1,13 @@
 #ifndef CONTROLWIDGET_H
 #define CONTROLWIDGET_H
 
+#include <cstdint>
+
 #include <QObject>
+#include <QSet>
 #include <QWidget>
-#include <QLayout>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
 #include <QPushButton>
 #include <QSlider>
 #include <QTimer>
@@ -22,7 +26,8 @@ class VolumeSlider : public QSlider
 public:
     explicit VolumeSlider(QWidget *parent = nullptr);
 
-
+private:
+    void showVolumeToolTip();
 };
 
 
@@ -53,6 +58,9 @@ class ControlWidget : public QWidget
 public:
     explicit ControlWidget(QWidget *parent = nullptr);
 
+    int currentVolume();
+    bool isMuted() const;
+    bool isPlaying() const;
 
 private:
     QVBoxLayout* lt;
@@ -74,20 +82,67 @@ private:
 private:
     VolumeSlider*   vs;
     DurationSlider* ds;
+
+    static constexpr int kDefaultVolume = 80;
+    int lastVolume = kDefaultVolume;   // последняя ненулевая громкость (для unmute)
+    bool m_playing = false;            // состояние кнопки Play/Pause
+    bool m_dsDragging = false;         // пользователь в текущий момент тащит ползунок позиции
+
 public slots:
     void setDuration(int64_t);
     void setPosition(int64_t);
     void setVolume(int);
-    void setMute();
+    void setMute(bool isMute = true);
+    void toggleMute();
+    void setPlaying(bool isPlaying);
+    void setTitle(const QString& title);
+    void setSeekable(bool seekable);
+
+private slots:
+    // элементы управления -> внутренние слоты
+    void onPlayPauseClicked();
+    void onBackwardClicked();
+    void onForwardClicked();
+    void onMuteClicked();
+    void onVolumeChanged(int value);
+    void onPositionChanged(int value);
+
+public:
+    static QString volumeText(int value);
+    static QString timeText(int64_t ms);
 
 private:
     void setupUi();
+    void installHoverTracker(QWidget* w);   // вешает фильтр Enter/Leave на w и всех детей
+    void updateMouseInside();               // пересчёт «мышь в прямоугольнике виджета» + эмиссия
+    void updateVolumeUi(int value);   // иконка mute + тултип + lastVolume, без эмиссии
+    void updatePlayPauseUi();         // иконка play/pause по m_playing, без эмиссии
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
+private:
+    bool m_mouseInside = false;       // мышь в пределах базового прямоугольника виджета
+    bool m_leavePending = false;      // отложенное решение о выходе (ждём Enter соседнего суб-виджета)
+    QSet<QWidget*> m_hovered;         // я и потомки, над которыми сейчас курсор (по Enter/Leave)
 
 signals:
-    void duration_changed(int64_t);
-    void position_changed(int64_t);
-    void volume_changed(int);
-    void volume_muted(int);
+    void user_position_changed(int64_t);
+    // пользователь подвинул слайдер громкости: новое значение 0..100 (0 — звук выключен)
+    void user_volume_changed(int);
+    // пользователь нажал кнопку mute: 1 — выключил звук, 0 — включил
+    void user_volume_muted(int);
+
+    // мышь вошла в базовый прямоугольник виджета (неважно, над каким суб-виджетом)
+    void user_mouseEntered();
+    // мышь вышла за пределы базового прямоугольника виджета
+    void user_mouseLeft();
+
+    void user_PlayButtonPressed();
+    void user_BackwardButtonPressed();
+    void user_ForwardButtonPressed();
+
+
 };
 
 #endif // CONTROLWIDGET_H

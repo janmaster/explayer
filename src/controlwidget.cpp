@@ -1,7 +1,11 @@
 #include "controlwidget.h"
 
+#include <limits>
+
 #include <QPainter>
 #include <QStyle>
+#include <QSignalBlocker>
+#include <QEvent>
 #include <QStyleOptionSlider>
 #include <QToolTip>
 
@@ -13,9 +17,6 @@ struct TickSteps {
     qint64 minor;
 };
 
-// РџРѕРґР±РѕСЂ С€Р°РіРѕРІ С€С‚СЂРёС…РѕРІ РїРѕ РґР»РёС‚РµР»СЊРЅРѕСЃС‚Рё:
-// РґРѕ 5 РјРёРЅСѓС‚ вЂ” С„РёРєСЃРёСЂРѕРІР°РЅРЅР°СЏ С€РєР°Р»Р° (1 РјРёРЅ / 30 СЃ / 1 СЃ),
-// СЃРІС‹С€Рµ вЂ” РјР°СЃС€С‚Р°Р±РёСЂРѕРІР°РЅРёРµ: РєСЂСѓРїРЅС‹Р№ С€Р°Рі РёР· СЂСЏРґР°, С‡С‚РѕР±С‹ РЅР° С€РєР°Р»Рµ Р±С‹Р»Рѕ РЅРµ Р±РѕР»СЊС€Рµ ~5 РєСЂСѓРїРЅС‹С… РґРµР»РµРЅРёР№.
 TickSteps computeTickSteps(qint64 durationMs)
 {
     if (durationMs <= 0)
@@ -38,11 +39,30 @@ TickSteps computeTickSteps(qint64 durationMs)
         }
     }
 
-    // РћС‡РµРЅСЊ Р±РѕР»СЊС€Р°СЏ РґР»РёС‚РµР»СЊРЅРѕСЃС‚СЊ вЂ” С€Р°Рі РєСЂР°С‚РµРЅ С‡Р°СЃР°Рј.
     const qint64 kHour = 60 * kMinute;
     qint64 hours = (durationMs + kHour - 1) / kHour;
     qint64 major = hours * kHour;
     return {major, major / 2, qMax<qint64>(1000, major / 60)};
+}
+
+// Тултип для слайдера: по центру строго над ползунком.
+void showSliderToolTip(QSlider* slider, const QStyleOptionSlider& opt, const QString& text)
+{
+    const QRect groove = slider->style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderGroove, slider);
+    const QRect handle = slider->style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderHandle, slider);
+    int span = groove.width() - handle.width();
+    if (span < 0)
+        span = 0;
+    const int pos = QStyle::sliderPositionFromValue(opt.minimum, opt.maximum, slider->value(), span, opt.upsideDown);
+    const int x = groove.left() + handle.width() / 2 + pos;
+
+    const QFontMetrics fm(QToolTip::font());
+    const int tipWidth = fm.horizontalAdvance(text) + 16;
+    const int tipHeight = fm.height() + 8;
+
+    const QPoint anchor = slider->mapToGlobal(QPoint(x, 0));
+    const QPoint tipPos(anchor.x() - tipWidth / 2, anchor.y() - tipHeight - 4);
+    QToolTip::showText(tipPos, text, slider);
 }
 
 } // namespace
@@ -57,6 +77,17 @@ VolumeSlider::VolumeSlider(QWidget *parent)
     setTickInterval(10);
     setOrientation(Qt::Horizontal);
     setObjectName("VolumeSlider");
+
+    connect(this, &QSlider::sliderPressed, this, [this]() { showVolumeToolTip(); });
+    connect(this, &QSlider::sliderMoved, this, [this](int) { showVolumeToolTip(); });
+    connect(this, &QSlider::sliderReleased, this, []() { QToolTip::hideText(); });
+}
+
+void VolumeSlider::showVolumeToolTip()
+{
+    QStyleOptionSlider opt;
+    initStyleOption(&opt);
+    showSliderToolTip(this, opt, ControlWidget::volumeText(value()));
 }
 
 DurationSlider::DurationSlider(QWidget *parent)
@@ -104,8 +135,7 @@ void DurationSlider::paintEvent(QPaintEvent *event)
 
     int bottom = height() - 1;
     int top = groove.bottom() + 4;
-    // РЈ РЅРµРєРѕС‚РѕСЂС‹С… СЃС‚РёР»РµР№ (РЅР°РїСЂРёРјРµСЂ, windows11) groove Р·Р°РЅРёРјР°РµС‚ РІСЃСЋ РІС‹СЃРѕС‚Сѓ РІРёРґР¶РµС‚Р°,
-    // РїРѕСЌС‚РѕРјСѓ РїРѕРґ С€С‚СЂРёС…Рё РѕС‚РІРѕРґРёРј РїРѕР»РѕСЃСѓ РІРЅРёР·Сѓ РІРёРґР¶РµС‚Р°.
+
     const int maxTickLength = 8;
     if (bottom - top + 1 < maxTickLength) {
         top = bottom - (maxTickLength - 1);
@@ -159,27 +189,11 @@ void DurationSlider::paintEvent(QPaintEvent *event)
 
 void DurationSlider::showTimeToolTip()
 {
-    const QString text = value() > 0 ? qint64ToString(value()) : QStringLiteral("00:00");
+    const QString text = ControlWidget::timeText(value());
 
-    // РџРѕР·РёС†РёСЏ РїРѕР»Р·СѓРЅРєР° РІ РєРѕРѕСЂРґРёРЅР°С‚Р°С… РІРёРґР¶РµС‚Р°
     QStyleOptionSlider opt;
     initStyleOption(&opt);
-    const QRect groove = style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderGroove, this);
-    const QRect handle = style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderHandle, this);
-    int span = groove.width() - handle.width();
-    if (span < 0)
-        span = 0;
-    const int pos = QStyle::sliderPositionFromValue(opt.minimum, opt.maximum, value(), span, opt.upsideDown);
-    const int x = groove.left() + handle.width() / 2 + pos;
-
-    // Р Р°Р·РјРµСЂ С‚СѓР»С‚РёРїР°, С‡С‚РѕР±С‹ РѕС‚С†РµРЅС‚СЂРёСЂРѕРІР°С‚СЊ РµРіРѕ СЃС‚СЂРѕРіРѕ РЅР°Рґ РїРѕР»Р·СѓРЅРєРѕРј
-    const QFontMetrics fm(QToolTip::font());
-    const int tipWidth = fm.horizontalAdvance(text) + 16;
-    const int tipHeight = fm.height() + 8;
-
-    const QPoint anchor = mapToGlobal(QPoint(x, 0));
-    const QPoint tipPos(anchor.x() - tipWidth / 2, anchor.y() - tipHeight - 4);
-    QToolTip::showText(tipPos, text, this);
+    showSliderToolTip(this, opt, text);
 }
 // **************************************************************************
 // **************************************************************************
@@ -189,8 +203,27 @@ ControlWidget::ControlWidget(QWidget *parent)
     : QWidget{parent}
 {
     setupUi();
-    setMouseTracking(true);
     setObjectName("ControlWidget");
+
+    // следим за Enter/Leave на себе и всех суб-виджетах: важно только,
+    // внутри ли базового прямоугольника курсор, а не над кем именно он
+    installHoverTracker(this);
+
+    connect(vs, &QSlider::valueChanged, this, &ControlWidget::onVolumeChanged);
+    connect(btn_mute, &QPushButton::clicked, this, &ControlWidget::onMuteClicked);
+
+    connect(btn_playpause, &QPushButton::clicked, this, &ControlWidget::onPlayPauseClicked);
+    connect(btn_backward, &QPushButton::clicked, this, &ControlWidget::onBackwardClicked);
+    connect(btn_forward, &QPushButton::clicked, this, &ControlWidget::onForwardClicked);
+
+    // Позиция: программные setDuration()/setPosition() блокируют сигналы ds,
+    // поэтому сюда попадают только действия пользователя.
+    connect(ds, &QSlider::valueChanged, this, &ControlWidget::onPositionChanged);
+
+    // пока пользователь тащит ползунок позиции, входящий setPosition() игнорируется,
+    // иначе плеер дёргал бы ползунок из-под курсора
+    connect(ds, &QSlider::sliderPressed, this, [this]() { m_dsDragging = true; });
+    connect(ds, &QSlider::sliderReleased, this, [this]() { m_dsDragging = false; });
 }
 
 void ControlWidget::setupUi(){
@@ -200,7 +233,9 @@ void ControlWidget::setupUi(){
     lt_line1 = new QHBoxLayout();
     lt_line2 = new QHBoxLayout();
     lt_line1->setContentsMargins(0, 0, 0, 0);
-    lt_line1->setSpacing(0);
+    lt_line1->setSpacing(4);
+    lt_line2->setContentsMargins(0, 0, 0, 0);
+    lt_line2->setSpacing(0);
 
     lt->addLayout(lt_line1);
     lt->addLayout(lt_line2);
@@ -210,8 +245,8 @@ void ControlWidget::setupUi(){
     btn_forward = new QPushButton(this);
     btn_mute = new QPushButton(this);
 
-    QSize sz_btn = QSize(28, 28);
-    QSize sz_btn_icon = QSize(sz_btn.width() - 8, sz_btn.width() - 8);
+    QSize sz_btn = QSize(20, 20);
+    QSize sz_btn_icon = QSize(sz_btn.width() - 2, sz_btn.width() - 2);
 
     btn_backward->setFixedSize(sz_btn);
     btn_playpause->setFixedSize(sz_btn);
@@ -228,9 +263,13 @@ void ControlWidget::setupUi(){
     btn_forward->setIcon(QIcon(":/resource/skip_forward.png"));
     btn_mute->setIcon(QIcon(":/resource/sound.png"));
 
+    btn_backward->setObjectName("btn_backward");
+    btn_playpause->setObjectName("btn_playpause");
+    btn_forward->setObjectName("btn_forward");
+    btn_mute->setObjectName("btn_mute");
+
     lbl_title = new QLabel(this);
-    lbl_current_time = new QLabel(this);
-    lbl_time = new QLabel(this);
+    lbl_title->setObjectName("lbl_title");
 
     vs = new VolumeSlider(this);
     QFont t_font;
@@ -254,6 +293,9 @@ void ControlWidget::setupUi(){
     lbl_current_time = new QLabel(this);
     lbl_time = new QLabel(this);
 
+    lbl_current_time->setObjectName("lbl_current_time");
+    lbl_time->setObjectName("lbl_time");
+
     lbl_current_time->setText("00:00");
     lbl_time->setText("00:00");
 
@@ -261,30 +303,196 @@ void ControlWidget::setupUi(){
     lt_line2->addWidget(ds, 1);
     lt_line2->addWidget(lbl_time);
 
+    vs->setValue(lastVolume);
+    vs->setToolTip(volumeText(lastVolume));
 }
 
 
-void ControlWidget::setDuration(int64_t value){
-    lbl_time->setText(qint64ToString(value));
-    ds->setMaximum(value);
-
+// Координаты курсора не используются вообще: на мультимониторных системах с разным DPI
+// QCursor::pos() и mapFromGlobal() живут в разных системах координат. Вместо этого
+// считаем, над какими из наших виджетов сейчас курсор (Qt сам шлёт Enter/Leave каждому).
+bool ControlWidget::eventFilter(QObject* watched, QEvent* event){
+    if(event->type() == QEvent::Enter || event->type() == QEvent::Leave){
+        if(auto* w = qobject_cast<QWidget*>(watched)){
+            if(event->type() == QEvent::Enter)
+                m_hovered.insert(w);
+            else
+                m_hovered.remove(w);
+            updateMouseInside();
+        }
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
-void ControlWidget::setPosition(int64_t value){
-    lbl_current_time->setText(qint64ToString(value));
-    ds->setValue(value);
-    ds->setToolTip(qint64ToString(value));
-}
-
-void ControlWidget::setVolume(int value){
-    if(value <= 100){
-        vs->setValue(value);
-        vs->setToolTip(qint64ToString(value));
+void ControlWidget::installHoverTracker(QWidget* w){
+    w->installEventFilter(this);
+    const QList<QObject*> kids = w->children();
+    for(QObject* child : kids){
+        if(auto* cw = qobject_cast<QWidget*>(child))
+            installHoverTracker(cw);
     }
 }
 
-void ControlWidget::setMute(){
+void ControlWidget::updateMouseInside(){
+    const bool inside = !m_hovered.isEmpty();
+    if(inside == m_mouseInside)
+        return;
+    if(inside){
+        m_mouseInside = true;
+        emit user_mouseEntered();
+        return;
+    }
+    // Leave приходит раньше Enter на соседний суб-виджет, поэтому выход решаем
+    // после того, как обработаны все Enter/Leave этого перехода
+    if(m_leavePending)
+        return;
+    m_leavePending = true;
+    QTimer::singleShot(0, this, [this]() {
+        m_leavePending = false;
+        if(!m_hovered.isEmpty() || !m_mouseInside)
+            return;
+        m_mouseInside = false;
+        emit user_mouseLeft();
+    });
+}
 
+QString ControlWidget::volumeText(int value){
+    return QString::number(value) + "%";
+}
+
+QString ControlWidget::timeText(int64_t ms){
+    return ms > 0 ? qint64ToString(ms) : QStringLiteral("00:00");
+}
+
+void ControlWidget::updatePlayPauseUi(){
+    btn_playpause->setIcon(QIcon(m_playing ? ":/resource/pause.png" : ":/resource/play.png"));
+}
+
+void ControlWidget::updateVolumeUi(int value){
+    // инварианты UI громкости: иконка mute, тултип, запоминание последней ненулевой громкости
+    if(value > 0){
+        lastVolume = value;
+        btn_mute->setIcon(QIcon(":/resource/sound.png"));
+    } else {
+        btn_mute->setIcon(QIcon(":/resource/sound_off.png"));
+    }
+    vs->setToolTip(volumeText(value));
+}
+
+void ControlWidget::onVolumeChanged(int value){
+    updateVolumeUi(value);
+    emit user_volume_changed(value);
+}
+
+void ControlWidget::onPositionChanged(int value){
+    // пользователь двигает слайдер позиции: время и тултип следуют за ним
+    lbl_current_time->setText(timeText(value));
+    ds->setToolTip(timeText(value));
+    emit user_position_changed(value);
+}
+
+void ControlWidget::onPlayPauseClicked(){
+    m_playing = !m_playing;
+    updatePlayPauseUi();
+    emit user_PlayButtonPressed();
+}
+
+void ControlWidget::onBackwardClicked(){
+    emit user_BackwardButtonPressed();
+}
+
+void ControlWidget::onForwardClicked(){
+    emit user_ForwardButtonPressed();
+}
+
+void ControlWidget::onMuteClicked(){
+    toggleMute();
+}
+
+void ControlWidget::setDuration(int64_t value){
+    const int maxMs = std::numeric_limits<int>::max();
+    const int ms = int(qBound<int64_t>(int64_t(0), value, int64_t(maxMs)));
+
+    QSignalBlocker blocker(ds);   // setMaximum() тоже может дёрнуть valueChanged
+    lbl_time->setText(timeText(value));
+    ds->setMaximum(ms);
+    // новое медиа: позиция сбрасывается в начало
+    lbl_current_time->setText(timeText(0));
+    ds->setValue(0);
+    ds->setToolTip(timeText(0));
+}
+
+void ControlWidget::setPosition(int64_t value){
+    if(m_dsDragging)
+        return;                     // пользователь ведёт ползунок: не дёргаем его извне
+    value = qBound<int64_t>(int64_t(0), value, int64_t(ds->maximum()));
+    QSignalBlocker blocker(ds);
+    lbl_current_time->setText(timeText(value));
+    ds->setValue(int(value));
+    ds->setToolTip(timeText(value));
+}
+
+void ControlWidget::setVolume(int value){
+    value = qBound(0, value, 100);
+    if(value == 0){
+        setMute(true);
+        return;
+    }
+    QSignalBlocker blocker(vs);
+    vs->setValue(value);
+    updateVolumeUi(value);
+}
+
+void ControlWidget::setMute(bool isMute){
+    if(isMute){
+        if(vs->value() == 0)
+            return;                     // уже выключено — lastVolume не трогаем
+        QSignalBlocker blocker(vs);
+        vs->setValue(0);
+        updateVolumeUi(0);
+    } else {
+        if(vs->value() > 0)
+            return;                     // звук и так включён
+        const int vol = lastVolume > 0 ? lastVolume : kDefaultVolume;
+        QSignalBlocker blocker(vs);
+        vs->setValue(vol);
+        updateVolumeUi(vol);
+    }
+}
+
+void ControlWidget::toggleMute(){
+    setMute(!isMuted());
+    emit user_volume_muted(isMuted() ? 1 : 0);
+    // слайдер громкости приглушён/восстановлен программно (сигнал valueChanged заблокирован),
+    // поэтому сообщаем новую громкость вручную: 0 при mute, lastVolume при unmute
+    emit user_volume_changed(currentVolume());
+}
+
+void ControlWidget::setTitle(const QString& title){
+    lbl_title->setText(title);
+}
+
+void ControlWidget::setSeekable(bool seekable){
+    ds->setEnabled(seekable);
+}
+
+void ControlWidget::setPlaying(bool isPlaying){
+    if(m_playing == isPlaying)
+        return;
+    m_playing = isPlaying;
+    updatePlayPauseUi();
+}
+
+bool ControlWidget::isPlaying() const{
+    return m_playing;
+}
+
+int ControlWidget::currentVolume(){
+    return vs->value();
+}
+
+bool ControlWidget::isMuted() const{
+    return vs->value() == 0;
 }
 
 
